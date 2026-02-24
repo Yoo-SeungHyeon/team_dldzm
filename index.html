@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>AI Agent Manager</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: sans-serif;
+      background: #1e1e1e;
+      color: #fff;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Page 1 ─────────────────────────────── */
+    #page1 {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      gap: 16px;
+      padding: 24px;
+    }
+    .status-list { width: 100%; max-width: 280px; }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid #2e2e2e;
+    }
+    .status-label { font-size: 13px; color: #ccc; }
+    .status-badge {
+      font-size: 11px; padding: 2px 10px;
+      border-radius: 10px; background: #333; color: #888;
+    }
+    .status-badge.checking { background: #1e3a5f; color: #7ab0d8; }
+    .status-badge.ok       { background: #1e4a1e; color: #7ec87e; }
+    .status-badge.fail     { background: #4a1e1e; color: #c87e7e; }
+    .page1-footer {
+      width: 100%; max-width: 280px;
+      display: flex; justify-content: flex-end;
+    }
+
+    /* ── Page 2 ─────────────────────────────── */
+    #page2 {
+      display: none;
+      height: 100vh;
+    }
+    .layout {
+      display: flex;
+      height: 100%;
+    }
+
+    /* 사이드바 */
+    .sidebar {
+      width: 160px;
+      border-right: 1px solid #2a2a2a;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .sidebar-header {
+      font-size: 11px;
+      color: #666;
+      padding: 8px 10px;
+      border-bottom: 1px solid #2a2a2a;
+      letter-spacing: 0.5px;
+    }
+    .prompt-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+    .prompt-list::-webkit-scrollbar { width: 4px; }
+    .prompt-list::-webkit-scrollbar-thumb { background: #333; }
+    .prompt-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      border-bottom: 1px solid #222;
+      color: #aaa;
+    }
+    .prompt-item:hover { background: #262626; }
+    .prompt-item.selected { background: #1e3a5f; color: #fff; }
+    .prompt-item-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+    .btn-delete {
+      background: none;
+      border: none;
+      color: #555;
+      cursor: pointer;
+      font-size: 13px;
+      padding: 0 0 0 6px;
+      flex-shrink: 0;
+    }
+    .btn-delete:hover { color: #c87e7e; }
+
+    /* 메인 패널 */
+    .main-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 8px;
+      min-width: 0;
+    }
+    textarea {
+      flex: 1;
+      width: 100%;
+      background: #252525;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 13px;
+      padding: 10px;
+      resize: none;
+      outline: none;
+      line-height: 1.5;
+    }
+    textarea:focus { border-color: #0e639c; }
+    textarea::placeholder { color: #555; }
+    .save-row { display: flex; justify-content: flex-end; gap: 6px; }
+    .divider { border: none; border-top: 1px solid #2a2a2a; }
+    .agent-grid {
+      display: grid;
+      grid-template-columns: 60px 1fr 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .agent-label {
+      font-size: 13px; color: #ccc;
+      text-align: right; padding-right: 8px;
+    }
+
+    /* ── 버튼 ───────────────────────────────── */
+    button {
+      padding: 7px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+      color: #fff;
+    }
+    .btn-primary       { background: #0e639c; }
+    .btn-primary:hover { background: #1177bb; }
+    .btn-run           { background: #0e639c; }
+    .btn-run:hover     { background: #1177bb; }
+    .btn-close         { background: #7a3b00; }
+    .btn-close:hover   { background: #9a4d00; }
+    .btn-save          { background: #2d6a2d; }
+    .btn-save:hover    { background: #3a8a3a; }
+    button:disabled    { opacity: 0.3; cursor: default; }
+  </style>
+</head>
+<body>
+
+  <!-- ── Page 1: 설치 확인 ── -->
+  <div id="page1">
+    <button class="btn-primary" id="btn-test-all" onclick="testAll()"
+            style="width:160px; padding:10px; font-size:13px">
+      전체 테스트
+    </button>
+    <div class="status-list">
+      <div class="status-row">
+        <span class="status-label">gemini</span>
+        <span class="status-badge" id="status-gemini">미확인</span>
+      </div>
+      <div class="status-row">
+        <span class="status-label">claude</span>
+        <span class="status-badge" id="status-claude">미확인</span>
+      </div>
+      <div class="status-row">
+        <span class="status-label">codex</span>
+        <span class="status-badge" id="status-codex">미확인</span>
+      </div>
+    </div>
+    <div class="page1-footer">
+      <button class="btn-primary" id="btn-next" disabled onclick="goToPage2()"
+              style="width:80px">다음 →</button>
+    </div>
+  </div>
+
+  <!-- ── Page 2: 메인 ── -->
+  <div id="page2">
+    <div class="layout">
+
+      <!-- 사이드바 -->
+      <div class="sidebar">
+        <div class="sidebar-header">저장된 프롬프트</div>
+        <div class="prompt-list" id="prompt-list"></div>
+      </div>
+
+      <!-- 메인 패널 -->
+      <div class="main-panel">
+        <textarea id="prompt-text" placeholder="프롬프트를 입력하세요..."></textarea>
+        <div class="save-row">
+          <button class="btn-save" onclick="savePrompt()">저장</button>
+        </div>
+        <hr class="divider" id="agent-divider" style="display:none">
+        <div class="agent-grid" id="agent-grid"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+    const AGENTS = ['gemini', 'claude', 'codex'];
+    const installed = {};
+    let selectedId = null;
+
+    // ── Page 1 ────────────────────────────────────
+    async function testAll() {
+      const btn = document.getElementById('btn-test-all');
+      btn.disabled = true;
+      btn.textContent = '확인 중...';
+      AGENTS.forEach(a => setStatus(a, 'checking', '확인 중…'));
+
+      await Promise.all(AGENTS.map(async (agent) => {
+        const { success } = await ipcRenderer.invoke('test-agent', agent);
+        installed[agent] = success;
+        setStatus(agent, success ? 'ok' : 'fail', success ? '설치됨' : '미설치');
+      }));
+
+      btn.textContent = '전체 테스트';
+      btn.disabled = false;
+      document.getElementById('btn-next').disabled = false;
+    }
+
+    function setStatus(agent, cls, text) {
+      const el = document.getElementById(`status-${agent}`);
+      el.className = `status-badge ${cls}`;
+      el.textContent = text;
+    }
+
+    // ── Page 2 진입 ───────────────────────────────
+    async function goToPage2() {
+      const prompts = await ipcRenderer.invoke('load-prompts');
+      renderPromptList(prompts);
+
+      const installedAgents = AGENTS.filter(a => installed[a]);
+      if (installedAgents.length > 0) {
+        document.getElementById('agent-divider').style.display = 'block';
+        const grid = document.getElementById('agent-grid');
+        installedAgents.forEach(agent => {
+          grid.append(
+            Object.assign(document.createElement('span'), {
+              className: 'agent-label', textContent: agent,
+            }),
+            Object.assign(document.createElement('button'), {
+              className: 'btn-run', textContent: '실행',
+              onclick: () => runPrompt(agent),
+            }),
+            Object.assign(document.createElement('button'), {
+              className: 'btn-close', textContent: '종료',
+              onclick: () => ipcRenderer.send('close-terminal', agent),
+            }),
+          );
+        });
+      }
+
+      document.getElementById('page1').style.display = 'none';
+      document.getElementById('page2').style.display = 'block';
+
+      const installedCount = AGENTS.filter(a => installed[a]).length;
+      const agentH = installedCount > 0 ? installedCount * 38 + 26 : 0;
+      ipcRenderer.send('resize-window', 560, 300 + agentH);
+    }
+
+    // ── 프롬프트 목록 렌더 ─────────────────────────
+    function renderPromptList(prompts) {
+      const list = document.getElementById('prompt-list');
+      list.innerHTML = '';
+      prompts.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'prompt-item' + (p.id === selectedId ? ' selected' : '');
+        item.dataset.id = p.id;
+
+        const title = document.createElement('span');
+        title.className = 'prompt-item-title';
+        title.textContent = p.title;
+
+        const del = document.createElement('button');
+        del.className = 'btn-delete';
+        del.textContent = '×';
+        del.title = '삭제';
+        del.onclick = async (e) => {
+          e.stopPropagation();
+          const updated = await ipcRenderer.invoke('delete-prompt', p.id);
+          if (selectedId === p.id) {
+            selectedId = null;
+            document.getElementById('prompt-text').value = '';
+          }
+          renderPromptList(updated);
+        };
+
+        item.append(title, del);
+        item.onclick = () => selectPrompt(p);
+        list.appendChild(item);
+      });
+    }
+
+    function selectPrompt(p) {
+      selectedId = p.id;
+      document.getElementById('prompt-text').value = p.content;
+      document.querySelectorAll('.prompt-item').forEach(el => {
+        el.classList.toggle('selected', Number(el.dataset.id) === selectedId);
+      });
+    }
+
+    // ── 저장 ──────────────────────────────────────
+    async function savePrompt() {
+      const content = document.getElementById('prompt-text').value.trim();
+      if (!content) return;
+      const prompts = await ipcRenderer.invoke('save-prompt', content);
+      renderPromptList(prompts);
+      // 사이드바 하이라이트만 유지, textarea는 비워서 새 프롬프트 작성 가능하게
+      if (prompts.length > 0) {
+        selectedId = prompts[0].id;
+        document.querySelectorAll('.prompt-item').forEach(el => {
+          el.classList.toggle('selected', Number(el.dataset.id) === selectedId);
+        });
+      }
+      document.getElementById('prompt-text').value = '';
+    }
+
+    // ── Agent 실행 ─────────────────────────────────
+    function runPrompt(agent) {
+      const content = document.getElementById('prompt-text').value;
+      ipcRenderer.send('run-prompt', agent, content);
+    }
+  </script>
+</body>
+</html>
